@@ -1,0 +1,290 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>Help U Study ⚡</title>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/2.16.105/pdf.min.js"></script>
+
+<style>
+@import url('https://fonts.googleapis.com/css2?family=Poppins:wght@300;500;700&display=swap');
+
+body {
+    margin: 0;
+    font-family: 'Poppins', sans-serif;
+    background: radial-gradient(circle at top, #0f172a, #020617);
+    color: white;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    min-height: 100vh;
+}
+
+/* Glow */
+body::before {
+    content: "";
+    position: fixed;
+    width: 600px;
+    height: 600px;
+    background: #38bdf8;
+    filter: blur(180px);
+    top: -150px;
+    left: -150px;
+    opacity: 0.4;
+    pointer-events: none;
+}
+
+/* Main box */
+.container {
+    width: 90%;
+    max-width: 500px;
+    padding: 30px;
+    border-radius: 25px;
+    background: rgba(255,255,255,0.05);
+    backdrop-filter: blur(20px);
+    box-shadow: 0 0 40px rgba(56,189,248,0.2);
+    text-align: center;
+}
+
+/* Title */
+h1 {
+    font-size: 36px;
+    margin-bottom: 20px;
+    background: linear-gradient(90deg, #38bdf8, #818cf8);
+    -webkit-background-clip: text;
+    background-clip: text;
+    -webkit-text-fill-color: transparent;
+}
+
+/* Upload */
+.upload {
+    display: block;
+    margin: 10px auto;
+    padding: 12px;
+    border-radius: 12px;
+    background: linear-gradient(90deg, #38bdf8, #6366f1);
+    cursor: pointer;
+}
+
+/* Buttons stacked */
+.btn {
+    display: block;
+    width: 100%;
+    padding: 14px;
+    margin: 10px 0;
+    border-radius: 12px;
+    border: none;
+    background: rgba(255,255,255,0.08);
+    color: white;
+    font-size: 15px;
+    cursor: pointer;
+    transition: 0.3s;
+}
+
+.btn:hover {
+    background: linear-gradient(90deg, #38bdf8, #6366f1);
+    transform: scale(1.03);
+}
+
+/* Hidden pages */
+.hidden {
+    display: none;
+}
+
+/* Output */
+.output {
+    margin-top: 15px;
+    text-align: left;
+    font-size: 14px;
+    line-height: 1.6;
+}
+
+/* Flashcard */
+.card {
+    padding: 20px;
+    border-radius: 15px;
+    margin-top: 15px;
+    background: rgba(255,255,255,0.1);
+    box-shadow: 0 0 20px #38bdf8;
+    transition: 0.4s;
+}
+
+.card.swipe {
+    transform: translateX(-120%);
+    opacity: 0;
+}
+
+input {
+    width: 90%;
+    padding: 10px;
+    border-radius: 10px;
+    border: none;
+    margin-top: 10px;
+}
+</style>
+</head>
+
+<body>
+
+<div class="container">
+
+<h1>Help U Study ⚡</h1>
+
+<label for="pdfUpload" class="upload">📂 Upload PDF</label>
+<input type="file" id="pdfUpload" hidden>
+<p id="fileName"></p>
+
+<!-- HOME -->
+<div id="home">
+    <button class="btn" onclick="go('summary')">📌 Summarize Notes</button>
+    <button class="btn" onclick="go('questions')">📝 Generate Question Paper</button>
+    <button class="btn" onclick="go('flash')">🎴 Flashcards</button>
+    <button class="btn" onclick="go('read')">🔊 Read Aloud</button>
+</div>
+
+<!-- SUMMARY -->
+<div id="summary" class="hidden">
+    <button class="btn" onclick="summarize()">Generate Summary</button>
+    <div id="summaryOut" class="output"></div>
+    <button class="btn" onclick="go('home')">⬅ Back</button>
+</div>
+
+<!-- QUESTIONS -->
+<div id="questions" class="hidden">
+    <input id="numQ" placeholder="Number of Questions">
+    <input id="marks" placeholder="Marks per Question">
+    <button class="btn" onclick="genQ()">Generate</button>
+    <div id="qOut" class="output"></div>
+    <button class="btn" onclick="go('home')">⬅ Back</button>
+</div>
+
+<!-- FLASH -->
+<div id="flash" class="hidden">
+    <button class="btn" onclick="genFlash()">Start Flashcards</button>
+
+    <div id="card" class="card">
+        <div id="q"></div>
+    </div>
+
+    <input id="ans" placeholder="Type your answer">
+
+    <button class="btn" onclick="check()">Submit</button>
+    <button class="btn" onclick="next()">Next ➡️</button>
+
+    <div id="fb"></div>
+    <button class="btn" onclick="go('home')">⬅ Back</button>
+</div>
+
+<!-- READ -->
+<div id="read" class="hidden">
+    <button class="btn" onclick="read()">Start Reading</button>
+    <button class="btn" onclick="go('home')">⬅ Back</button>
+</div>
+
+</div>
+
+<script>
+let text = "";
+
+// Navigation
+function go(p){
+    document.querySelectorAll("#home, #summary, #questions, #flash, #read")
+    .forEach(x=>x.classList.add("hidden"));
+
+    document.getElementById(p).classList.remove("hidden");
+}
+
+// Upload
+document.getElementById("pdfUpload").addEventListener("change", function(e){
+    let file = e.target.files[0];
+    if (!file) return;
+
+    document.getElementById("fileName").innerText = "Selected: " + file.name;
+
+    let reader = new FileReader();
+
+    reader.onload = function() {
+        let arr = new Uint8Array(this.result);
+
+        pdfjsLib.getDocument(arr).promise.then(pdf => {
+            let ps = [];
+
+            for (let i = 1; i <= pdf.numPages; i++) {
+                ps.push(
+                    pdf.getPage(i).then(p =>
+                        p.getTextContent().then(t =>
+                            t.items.map(s => s.str).join(" ")
+                        )
+                    )
+                );
+            }
+
+            Promise.all(ps).then(t => {
+                text = t.join(" ");
+                alert("✅ PDF Loaded!");
+            });
+        });
+    };
+
+    reader.readAsArrayBuffer(file);
+});
+
+// Summary
+function summarize(){
+    let s=text.split(". ").slice(0,6);
+    document.getElementById("summaryOut").innerHTML =
+        s.map(x=>"• "+x).join("<br>");
+}
+
+// Questions
+function genQ(){
+    let s=text.split(". ");
+    let n=document.getElementById("numQ").value||5;
+    let m=document.getElementById("marks").value||5;
+
+    let q=s.slice(0,n).map((x,i)=>`Q${i+1} (${m}): Explain ${x}`);
+    document.getElementById("qOut").innerHTML=q.join("<br><br>");
+}
+
+// Read
+function read(){
+    let u=new SpeechSynthesisUtterance(text.slice(0,1000));
+    speechSynthesis.speak(u);
+}
+
+// Flashcards
+let cards=[],i=0;
+
+function genFlash(){
+    cards=text.split(". ").slice(0,10).map(x=>({q:x,a:x}));
+    i=0; show();
+}
+
+function show(){
+    document.getElementById("card").classList.remove("swipe");
+    document.getElementById("q").innerText="Explain: "+cards[i].q;
+    document.getElementById("ans").value="";
+    document.getElementById("fb").innerText="";
+}
+
+function check(){
+    let u=document.getElementById("ans").value.toLowerCase();
+    let c=cards[i].a.toLowerCase();
+
+    document.getElementById("fb").innerText =
+        u===c ? "🔥 Perfect!" : "📚 Not quite. Correct: " + cards[i].a;
+}
+
+function next(){
+    let card=document.getElementById("card");
+    card.classList.add("swipe");
+
+    setTimeout(()=>{
+        i=(i+1)%cards.length;
+        show();
+    },400);
+}
+</script>
+
+</body>
+</html>
